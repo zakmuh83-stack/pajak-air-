@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<meta name="theme-color" content="#176b50"><title>Pajak Air</title>
+<style>
+:root{--green:#176b50;--bg:#f3f6f4;--ink:#17231d;--muted:#66756d;--line:#dce5df;--red:#b42318}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font:15px system-ui,-apple-system,Segoe UI,sans-serif;color:var(--ink)}
+header{background:var(--green);color:white;padding:20px 17px 16px}header h1{margin:0;font-size:23px}header p{margin:4px 0 0;color:#d8eee4;font-size:12px}
+main{max-width:720px;margin:auto;padding:14px 13px 90px}.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:-2px}
+.stat,.panel,.customer{background:white;border:1px solid var(--line);border-radius:14px;padding:14px}.stat small{color:var(--muted)}.stat strong{display:block;font-size:21px;margin-top:4px}
+nav{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:14px 0}
+nav button{border:1px solid var(--line);background:white;border-radius:10px;padding:10px 3px;font-size:12px;color:var(--ink)}
+nav button.active{background:var(--green);color:white;border-color:var(--green)}
+h2{font-size:18px;margin:5px 0 13px}.hidden{display:none!important}
+label{display:block;font-size:13px;color:var(--muted);margin:10px 0 5px}
+input,select,textarea{width:100%;padding:12px;border:1px solid #cbd8d0;border-radius:9px;background:white;font:inherit;color:var(--ink)}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:9px}.btn{border:0;border-radius:9px;padding:12px 14px;background:var(--green);color:white;font-weight:650;margin-top:12px;width:100%}
+.btn.secondary{background:#e8f1ec;color:var(--green)}.btn.danger{background:#fff0ee;color:var(--red)}
+.customer{margin:9px 0}.customer-top{display:flex;justify-content:space-between;gap:8px}.customer h3{margin:0;font-size:16px}.muted{color:var(--muted);font-size:12px}.pill{font-size:11px;padding:4px 8px;border-radius:20px;background:#fff1d6;color:#8a5700;height:max-content}.pill.paid{background:#e4f5eb;color:#176b50}
+.actions{display:flex;gap:7px}.actions button{flex:1;border:0;border-radius:8px;padding:9px;background:#edf3ef;color:var(--green);font-weight:600}
+.total{font-size:24px;font-weight:750;margin:10px 0;color:var(--green)}.empty{text-align:center;color:var(--muted);padding:24px}
+footer{font-size:11px;color:var(--muted);text-align:center;margin:20px}
+</style></head>
+<body>
+<header><h1>PAJAK AIR</h1><p>Pencatatan pelanggan · Meter bulanan · Pembayaran</p></header>
+<main>
+<div class="stats"><div class="stat"><small>Total pelanggan</small><strong id="count">0</strong></div><div class="stat"><small>Tagihan belum lunas</small><strong id="unpaid">Rp0</strong></div></div>
+<nav>
+<button class="active" data-tab="customers">Pelanggan</button><button data-tab="add">Tambah</button><button data-tab="records">Tagihan</button><button data-tab="backup">Data</button>
+</nav>
+<section id="customers">
+<div class="panel"><h2>Daftar pelanggan</h2><input id="search" placeholder="Cari nama / ID pelanggan..." oninput="renderCustomers()"></div>
+<div id="customerList"></div>
+</section>
+<section id="add" class="hidden"><div class="panel"><h2 id="formTitle">Tambah pelanggan</h2>
+<input id="editId" type="hidden">
+<label>Nama pelanggan *</label><input id="name" placeholder="Nama lengkap">
+<label>Alamat *</label><textarea id="address" rows="2" placeholder="Alamat pelanggan"></textarea>
+<div class="row"><div><label>Nomor HP</label><input id="phone" inputmode="tel" placeholder="Opsional"></div><div><label>Nomor meter</label><input id="meterNo" placeholder="Opsional"></div></div>
+<button class="btn" onclick="saveCustomer()">Simpan pelanggan</button><button class="btn secondary" onclick="resetForm()">Bersihkan</button></div></section>
+<section id="records" class="hidden"><div class="panel"><h2>Catat meter & tagihan</h2>
+<label>Pilih pelanggan</label><select id="billCustomer"></select>
+<div class="row"><div><label>Periode tagihan</label><input id="period" type="month"></div><div><label>Tarif per m³ (Rp)</label><input id="rate" type="number" value="4000" min="0"></div></div>
+<div class="row"><div><label>Meter sebelumnya (m³)</label><input id="previous" type="number" min="0" step="0.01"></div><div><label>Meter bulan ini (m³)</label><input id="current" type="number" min="0" step="0.01"></div></div>
+<div class="muted">Pemakaian dihitung dari meter bulan ini dikurangi meter sebelumnya.</div>
+<div class="total" id="calc">Rp0</div><div class="muted" id="usage">Pemakaian: 0 m³</div>
+<button class="btn" onclick="saveBill()">Simpan tagihan</button></div><div id="billList"></div></section>
+<section id="backup" class="hidden"><div class="panel"><h2>Cadangkan data</h2><p class="muted">Data disimpan di penyimpanan browser pada HP ini. Ekspor cadangan secara berkala agar data aman jika browser dihapus atau HP berganti.</p>
+<button class="btn" onclick="exportData()">Ekspor cadangan (JSON)</button><label>Impor cadangan JSON</label><input type="file" id="importFile" accept="application/json"><button class="btn secondary" onclick="importData()">Pulihkan data</button>
+<button class="btn danger" onclick="clearData()">Hapus seluruh data</button></div></section>
+<footer>Tarif awal Rp4.000/m³. Pastikan tarif sesuai ketentuan yang berlaku.</footer>
+</main>
+<script>
+const KEY='pajakAirDB_v1';let db=JSON.parse(localStorage.getItem(KEY)||'{"customers":[],"bills":[]}');
+const rupiah=n=>'Rp'+Number(n||0).toLocaleString('id-ID',{maximumFractionDigits:0});
+const save=()=>localStorage.setItem(KEY,JSON.stringify(db));
+function tab(t){document.querySelectorAll('main section').forEach(s=>s.classList.toggle('hidden',s.id!==t));document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===t));if(t==='records')renderBills();if(t==='customers')renderCustomers();if(t==='records')fillSelect();}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>tab(b.dataset.tab));
+function stats(){document.getElementById('count').textContent=db.customers.length;document.getElementById('unpaid').textContent=rupiah(db.bills.filter(x=>!x.paid).reduce((a,b)=>a+b.amount,0))}
+function renderCustomers(){let q=document.getElementById('search').value.toLowerCase();let el=document.getElementById('customerList');let a=db.customers.filter(c=>(c.name+c.address+c.id).toLowerCase().includes(q));el.innerHTML=a.length?'':'<div class="empty">Belum ada pelanggan.</div>';a.forEach(c=>{let div=document.createElement('div');div.className='customer';div.innerHTML=`<div class="customer-top"><div><h3>${esc(c.name)}</h3><div class="muted">${esc(c.id)} · ${esc(c.address)}</div><div class="muted">${esc(c.phone||'')} ${c.meterNo?'· Meter '+esc(c.meterNo):''}</div></div></div><div class="actions" style="margin-top:12px"><button onclick="editCustomer('${c.id}')">Edit</button><button onclick="newBillFor('${c.id}')">Catat meter</button><button onclick="deleteCustomer('${c.id}')">Hapus</button></div>`;el.appendChild(div)})}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function resetForm(){['editId','name','address','phone','meterNo'].forEach(x=>document.getElementById(x).value='');document.getElementById('formTitle').textContent='Tambah pelanggan'}
+function saveCustomer(){let id=document.getElementById('editId').value,name=document.getElementById('name').value.trim(),address=document.getElementById('address').value.trim();if(!name||!address){alert('Nama dan alamat wajib diisi.');return}let obj={id:id||'PA-'+Date.now().toString().slice(-7),name,address,phone:phone.value.trim(),meterNo:meterNo.value.trim()};if(id)db.customers=db.customers.map(c=>c.id===id?obj:c);else db.customers.push(obj);save();resetForm();stats();renderCustomers();fillSelect();tab('customers')}
+function editCustomer(id){let c=db.customers.find(x=>x.id===id);tab('add');editId.value=c.id;name.value=c.name;address.value=c.address;phone.value=c.phone||'';meterNo.value=c.meterNo||'';formTitle.textContent='Edit pelanggan'}
+function deleteCustomer(id){if(!confirm('Hapus pelanggan? Riwayat tagihannya tetap disimpan.'))return;db.customers=db.customers.filter(c=>c.id!==id);save();stats();renderCustomers();fillSelect()}
+function fillSelect(){let s=document.getElementById('billCustomer');s.innerHTML=db.customers.map(c=>`<option value="${esc(c.id)}">${esc(c.name)} (${esc(c.id)})</option>`).join('');}
+function newBillFor(id){tab('records');fillSelect();billCustomer.value=id;let prior=db.bills.filter(b=>b.customerId===id).sort((a,b)=>b.period.localeCompare(a.period))[0];previous.value=prior?prior.current:'';current.value='';period.value=new Date().toISOString().slice(0,7);calculate()}
+function calculate(){let p=Number(previous.value),c=Number(current.value),r=Number(rate.value);let u=c-p;usage.textContent='Pemakaian: '+(Number.isFinite(u)?u:0)+' m³';calc.textContent=rupiah(u*r);calc.style.color=u<0?'#b42318':'#176b50'}
+['previous','current','rate'].forEach(id=>document.getElementById(id).addEventListener('input',calculate));
+function saveBill(){let cid=billCustomer.value,p=period.value,prev=Number(previous.value),cur=Number(current.value),r=Number(rate.value);if(!cid||!p){alert('Pilih pelanggan dan periode.');return}if(!Number.isFinite(prev)||!Number.isFinite(cur)||cur<prev||r<0){alert('Angka meter tidak valid. Meter bulan ini harus sama dengan atau lebih besar dari meter sebelumnya.');return}if(db.bills.some(b=>b.customerId===cid&&b.period===p)){alert('Tagihan pelanggan untuk periode ini sudah ada.');return}db.bills.push({id:'T-'+Date.now(),customerId:cid,period:p,previous:prev,current:cur,usage:cur-prev,rate:r,amount:(cur-prev)*r,paid:false,paidDate:''});save();stats();renderBills();alert('Tagihan berhasil disimpan.')}
+function renderBills(){let el=document.getElementById('billList');let a=[...db.bills].sort((x,y)=>y.period.localeCompare(x.period));el.innerHTML=a.length?'':'<div class="empty">Belum ada tagihan.</div>';a.forEach(b=>{let c=db.customers.find(x=>x.id===b.customerId);let d=document.createElement('div');d.className='customer';d.innerHTML=`<div class="customer-top"><div><h3>${esc(c?.name||'Pelanggan dihapus')}</h3><div class="muted">${esc(b.period)} · ${b.usage} m³ (${b.previous} → ${b.current})</div><strong>${rupiah(b.amount)}</strong><div class="muted">${b.paid?'Dibayar: '+esc(b.paidDate):'Belum ada pembayaran'}</div></div><span class="pill ${b.paid?'paid':''}">${b.paid?'Lunas':'Belum lunas'}</span></div><div class="actions" style="margin-top:10px"><button onclick="togglePaid('${b.id}')">${b.paid?'Batalkan lunas':'Tandai lunas'}</button><button onclick="deleteBill('${b.id}')">Hapus</button></div>`;el.appendChild(d)})}
+function togglePaid(id){let b=db.bills.find(x=>x.id===id);if(!b.paid){let d=prompt('Tanggal pembayaran (YYYY-MM-DD):',new Date().toISOString().slice(0,10));if(d===null)return;b.paidDate=d;b.paid=true}else{b.paid=false;b.paidDate=''}save();stats();renderBills()}
+function deleteBill(id){if(confirm('Hapus tagihan ini?')){db.bills=db.bills.filter(b=>b.id!==id);save();stats();renderBills()}}
+function exportData(){let blob=new Blob([JSON.stringify(db,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='cadangan-pajak-air.json';a.click();URL.revokeObjectURL(a.href)}
+function importData(){let f=importFile.files[0];if(!f){alert('Pilih file cadangan terlebih dahulu.');return}let r=new FileReader();r.onload=()=>{try{let x=JSON.parse(r.result);if(!Array.isArray(x.customers)||!Array.isArray(x.bills))throw Error();if(!confirm('Impor akan mengganti data saat ini. Lanjutkan?'))return;db=x;save();stats();renderCustomers();renderBills();fillSelect();alert('Data berhasil dipulihkan.')}catch(e){alert('File cadangan tidak valid.')}};r.readAsText(f)}
+function clearData(){if(confirm('Yakin menghapus SEMUA pelanggan dan tagihan? Tindakan ini tidak bisa dibatalkan.')){db={customers:[],bills:[]};save();stats();renderCustomers();renderBills();fillSelect()}}
+period.value=new Date().toISOString().slice(0,7);stats();renderCustomers();fillSelect();calculate();
+</script></body></html>
