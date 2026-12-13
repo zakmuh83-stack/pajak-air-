@@ -11,25 +11,30 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Ambil kode aplikasi
+      - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Siapkan Java
+      - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Siapkan Node
+      - name: Setup Node
         uses: actions/setup-node@v4
         with:
           node-version: '20'
 
-      - name: Buat proyek Android
+      - name: Prepare web app
         run: |
+          mkdir -p www
+          cp index.html www/index.html
           npm init -y
           npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
-          npx cap init "PAJAK AIR" "com.pajakair.app" --web-dir .
+
+      - name: Initialize Capacitor
+        run: |
+          npx cap init "PAJAK AIR" "com.pajakair.app" --web-dir www
           npx cap add android
           npx cap sync android
 
@@ -39,7 +44,7 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug
 
-      - name: Simpan hasil APK
+      - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: Pajak-Air-APK
